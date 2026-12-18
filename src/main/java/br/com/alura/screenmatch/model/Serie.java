@@ -1,6 +1,6 @@
 package br.com.alura.screenmatch.model;
 
-import br.com.alura.screenmatch.dto.SerieDTO;
+import br.com.alura.screenmatch.dto.DadosSerie;
 import jakarta.persistence.*;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
@@ -41,14 +41,18 @@ public class Serie {
 
     public Serie (){}
 
-    public Serie(SerieDTO serieDTO) {
-        this.titulo = serieDTO.titulo();
-        this.totalTemporadas = serieDTO.totalTemporadas();
-        this.avaliacao = OptionalDouble.of(Double.valueOf(serieDTO.avaliacao())).orElse(0);
-        this.genero = Categoria.fromString(serieDTO.genero().split(",")[0].trim());
-        this.atores = serieDTO.atores();
-        this.poster = serieDTO.poster();
-        this.sinopse = serieDTO.sinopse();
+    public Serie(DadosSerie dadosSerie) {
+        this.titulo = dadosSerie.titulo();
+        this.totalTemporadas = dadosSerie.totalTemporadas();
+        this.avaliacao = OptionalDouble.of(Double.valueOf(dadosSerie.avaliacao())).orElse(0);
+        this.genero = Categoria.fromString(dadosSerie.genero().split(",")[0].trim());
+        this.atores = dadosSerie.atores();
+        this.poster = dadosSerie.poster();
+        this.sinopse = dadosSerie.sinopse();
+    }
+
+    public Long getId() {
+        return id;
     }
 
     public String getTitulo() {

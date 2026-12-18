@@ -1,14 +1,13 @@
 package br.com.alura.screenmatch.dto;
 
-import com.fasterxml.jackson.annotation.JsonAlias;
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import br.com.alura.screenmatch.model.Categoria;
 
-@JsonIgnoreProperties(ignoreUnknown = true)
-public record SerieDTO(@JsonAlias("Title") String titulo,
-                       @JsonAlias("totalSeasons") Integer totalTemporadas,
-                       @JsonAlias("imdbRating") String avaliacao,
-                       @JsonAlias("Genre") String genero,
-                       @JsonAlias("Actors") String atores,
-                       @JsonAlias("Poster") String poster,
-                       @JsonAlias("Plot") String sinopse) {
+public record SerieDTO(Long id,
+                       String titulo,
+                       Integer totalTemporadas,
+                       Double avaliacao,
+                       Categoria genero,
+                       String atores,
+                       String poster,
+                       String sinopse) {
 }
