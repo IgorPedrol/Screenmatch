@@ -2,10 +2,11 @@
 
 # 🎬 ScreenMatch
 
-**Aplicação Java com Spring Boot que consome a API OMDb, busca séries e episódios e persiste tudo em PostgreSQL para consultas futuras.**
+**API REST em Java com Spring Boot que expõe um catálogo de séries e episódios persistidos em PostgreSQL, alimentado a partir da OMDb API.**
 
 ![Java](https://img.shields.io/badge/Java-17+-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white)
 ![Spring Boot](https://img.shields.io/badge/Spring_Boot-3.x-6DB33F?style=for-the-badge&logo=springboot&logoColor=white)
+![Spring Web](https://img.shields.io/badge/Spring_Web-REST_API-6DB33F?style=for-the-badge&logo=spring&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)
 ![Maven](https://img.shields.io/badge/Maven-C71A36?style=for-the-badge&logo=apachemaven&logoColor=white)
 ![Hibernate](https://img.shields.io/badge/JPA%2FHibernate-59666C?style=for-the-badge&logo=hibernate&logoColor=white)
@@ -19,7 +20,8 @@
 ## 📑 Sumário
 
 - [Sobre o projeto](#-sobre-o-projeto)
-- [Funcionalidades](#-funcionalidades)
+- [Endpoints da API REST](#-endpoints-da-api-rest)
+- [Funcionalidades (Modo CLI)](#-funcionalidades-modo-cli)
 - [Tecnologias e conceitos](#-tecnologias-e-conceitos)
 - [Arquitetura em camadas](#-arquitetura-em-camadas)
 - [Fluxo dos dados](#-fluxo-dos-dados)
@@ -36,23 +38,44 @@
 
 ## 📖 Sobre o projeto
 
-O **ScreenMatch** é um projeto prático da formação **Java Back End da [Alura](https://www.alura.com.br/)**. A aplicação funciona como um catálogo pessoal de séries, operado pelo console: o usuário informa o nome de uma série, o sistema consulta a **[OMDb API](https://www.omdbapi.com/)** via HTTP, converte o JSON recebido em objetos Java e **salva os dados no PostgreSQL**. Depois disso, as séries e os episódios ficam disponíveis para consulta local, sem precisar chamar a API novamente.
+O **ScreenMatch** é um projeto prático da formação **Java Back End da [Alura](https://www.alura.com.br/)**. Ele nasceu como um catálogo pessoal de séries operado pelo console e evoluiu para uma **API REST com Spring Web**: os dados das séries e episódios são buscados na **[OMDb API](https://www.omdbapi.com/)** via modo CLI (`ScreenmatchApplicationSemWeb`), convertidos em entidades JPA e persistidos no **PostgreSQL**; a partir daí, a aplicação web (`ScreenmatchApplication`) disponibiliza endpoints HTTP JSON para consulta por um front-end ou clientes REST.
 
 Neste projeto, pratiquei em conjunto:
 
+- criação de **API REST** com **Spring Web** (`@RestController`, `@Service`, `@GetMapping`, `@PathVariable`) e configuração de **CORS**;
+- separação entre DTOs de entrada da API externa (`DadosSerie`, `DadosEpisodio`) e DTOs de resposta da API REST (`SerieDTO`, `EpisodioDTO`);
 - consumo de API externa e tratamento da resposta JSON;
 - mapeamento objeto-relacional com **JPA/Hibernate**, incluindo relacionamento 1:N com persistência em cascata;
 - persistência com **Spring Data JPA**, incluindo consultas por **Derived Queries** e **JPQL**;
-- organização do código em **camadas** (`model`, `repository`, `service`, `dto`);
-- injeção de dependência com **Spring Boot**;
+- organização do código em **camadas** (`config`, `controller`, `service`, `repository`, `model`, `dto`, `principal`);
+- injeção de dependência com **Spring Boot** e coexistência dos modos Web e CLI (`SpringApplicationBuilder`);
 - versionamento do banco de dados com **Flyway** (migrations SQL) e validação do schema pelo Hibernate;
 - gerenciamento de dependências e build com **Maven**.
 
 ---
 
-## ✨ Funcionalidades
+## 🌐 Endpoints da API REST
 
-O menu interativo no console oferece onze operações:
+Com a aplicação Web em execução (`http://localhost:8080`), os seguintes endpoints ficam disponíveis sob o prefixo `/series`:
+
+| Método | Endpoint | Retorno | Descrição |
+|:------:|----------|---------|-----------|
+| `GET` | `/series` | `List<SerieDTO>` | Lista todas as séries salvas no banco |
+| `GET` | `/series/top5` | `List<SerieDTO>` | Retorna as 5 séries mais bem avaliadas |
+| `GET` | `/series/lancamentos` | `List<SerieDTO>` | Retorna as 5 séries com episódios mais recentes |
+| `GET` | `/series/categoria/{genero}` | `List<SerieDTO>` | Filtra séries pelo gênero em português (ex.: `ação`, `comédia`, `drama`) |
+| `GET` | `/series/{id}` | `SerieDTO` | Retorna os detalhes de uma série específica pelo ID |
+| `GET` | `/series/{id}/temporadas/todas` | `List<EpisodioDTO>` | Lista todos os episódios de todas as temporadas da série |
+| `GET` | `/series/{idSerie}/temporadas/{idTemporada}` | `List<EpisodioDTO>` | Lista os episódios de uma temporada específica |
+| `GET` | `/series/{id}/temporadas/top` | `List<EpisodioDTO>` | Retorna os 5 episódios mais bem avaliados da série |
+
+> 🔐 **CORS:** configurado em `CorsConfiguration` liberando requisições da origem `http://127.0.0.1:5501` para integração com o front-end do curso.
+
+---
+
+## ✨ Funcionalidades (Modo CLI)
+
+Para popular o banco de dados com séries e episódios da OMDb API ou realizar consultas interativas pelo terminal, o modo console permanece disponível em `ScreenmatchApplicationSemWeb` com onze operações:
 
 | Opção  | Funcionalidade                             | O que acontece                                                                                                                                                                                                                   |
 |:------:|--------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -65,7 +88,7 @@ O menu interativo no console oferece onze operações:
 | **7**  | **Buscar séries por categoria**            | Recebe o gênero **em português** (ex.: *Comédia*, *Ficção-Científica*), converte para o enum `Categoria` e lista as séries daquele gênero com a *derived query* `findByGenero`                                                   |
 | **8**  | **Buscar séries com poucas temporadas**    | Recebe um máximo de temporadas e uma avaliação mínima e retorna as séries que atendem aos dois critérios, da melhor para a pior avaliação, usando uma consulta **JPQL** (`@Query`)                                               |
 | **9**  | **Buscar episódios por trecho**            | Recebe parte do nome de um episódio e retorna os episódios cujo título contém o texto (sem diferenciar maiúsculas de minúsculas), exibindo a série e a temporada. Usa uma consulta **JPQL** com `JOIN`                           |
-| **10** | **Listar melhores episódios de uma série** | Busca a série por título (reaproveitando a opção 4), pergunta o tamanho do Top (ex.: 5 ou 10) e exibe os episódios mais bem avaliados daquela série. Usa JPQL com `ORDER BY` e `LIMIT`                                           |
+| **10** | **Listar melhores episódios de uma série** | Busca a série por título (reaproveitando a opção 4) e exibe os **Top 5** episódios mais bem avaliados daquela série. Usa JPQL com `ORDER BY` e `LIMIT 5` |
 | **11** | **Buscar episódios a partir de uma data**  | Busca a série por título e lista os episódios lançados a partir de um ano informado. Usa JPQL com a função `YEAR`                                                                                                                |
 | **0**  | **Sair**                                   | Encerra a aplicação                                                                                                                                                                                                              |
 
@@ -83,7 +106,7 @@ O menu interativo no console oferece onze operações:
 | Categoria                | Tecnologia / Conceito                                                       |
 |--------------------------|-----------------------------------------------------------------------------|
 | **Linguagem**            | Java 17+ (`record`, text blocks, *switch expressions*, Streams, `Optional`) |
-| **Framework**            | Spring Framework e Spring Boot (`CommandLineRunner`, `@Autowired`)          |
+| **Framework**            | Spring Boot 3, Spring Web (`@RestController`, `@Service`, CORS), DevTools   |
 | **Persistência**         | Spring Data JPA (`JpaRepository`, Derived Queries e JPQL), Hibernate        |
 | **Banco de dados**       | PostgreSQL e SQL                                                            |
 | **Migrations**           | Flyway (`flyway-core` e `flyway-database-postgresql`)                       |
@@ -100,31 +123,35 @@ O código é dividido em camadas com responsabilidades bem definidas.
 
 ```mermaid
 flowchart TB
-    U(["👤 Usuário<br/>console"])
+    CLIENT(["🌐 Front-end / Cliente HTTP"])
+    U(["👤 Usuário<br/>Modo CLI"])
 
     subgraph APP["Aplicação Spring Boot"]
         direction TB
 
         subgraph INIT["Inicialização do banco"]
             direction LR
-            MIG["📄 db/migration<br/>V1__screenmatch_db_migration.sql"]
+            MIG["📄 db/migration<br/>V1__screematch_db_flyway.sql"]
             FW["Flyway<br/>aplica migrations pendentes"]
         end
 
-        MAIN["ScreenmatchApplication<br/>CommandLineRunner"]
-        P["principal<br/>Principal: menu e orquestração"]
+        MAIN["ScreenmatchApplication<br/>API REST (Spring Web)"]
+        CLI["ScreenmatchApplicationSemWeb<br/>WebApplicationType.NONE"]
+        CFG["config<br/>CorsConfiguration"]
+        CTRL["controller<br/>SerieController (/series)"]
+        P["principal<br/>Principal: menu CLI"]
 
         subgraph SVC["service"]
             direction LR
+            SS["SerieService<br/>regras e conversão para DTO"]
             CA["ConsumoApi<br/>requisições HTTP"]
-            CD["ConverteDados<br/>implements IConverteDados<br/>JSON para objeto"]
+            CD["ConverteDados<br/>implements IConverteDados"]
         end
 
         subgraph DTO["dto (records)"]
             direction LR
-            D1["SerieDTO"]
-            D2["TemporadaDTO"]
-            D3["EpisodioDTO"]
+            D_IN["Entrada OMDb:<br/>DadosSerie, TemporadaDTO, DadosEpisodio"]
+            D_OUT["Saída REST:<br/>SerieDTO, EpisodioDTO"]
         end
 
         subgraph MDL["model (entidades JPA)"]
@@ -145,33 +172,41 @@ flowchart TB
     MIG -->|"lê"| FW
     FW -->|"1 - executa as migrations"| DB
     MDL -.->|"2 - Hibernate valida o schema<br/>(ddl-auto=validate)"| DB
-    MAIN -->|"3 - injeta o repository e a chave da API<br/>e inicia"| P
 
+    CLIENT <-->|"HTTP JSON"| CTRL
+    CFG -.->|"CORS"| CTRL
+    CTRL --> SS
+    SS --> R1
+    SS --> D_OUT
+
+    CLI --> P
     U <--> P
     P --> CA
     CA <-->|"HTTP GET"| API
     P --> CD
-    CD --> DTO
-    DTO -->|"new Serie(dto) / new Episodio(dto)"| MDL
+    CD --> D_IN
+    D_IN -->|"new Serie(...) / new Episodio(...)"| MDL
     P --> R1
     R1 <-->|"Hibernate"| DB
     MDL -.->|"mapeadas por"| R1
 ```
 
-> **Ordem na inicialização:** o Flyway cria ou atualiza o schema (1), o Hibernate confere se as entidades batem com ele (2) e só então o `CommandLineRunner` abre o menu (3). Se a etapa 1 ou 2 falhar, a aplicação não chega a iniciar.
+> **Ordem na inicialização:** o Flyway cria ou atualiza o schema (1), o Hibernate confere se as entidades batem com ele (2) e só então a aplicação sobe — expondo os endpoints REST (`ScreenmatchApplication`) ou abrindo o menu no console (`ScreenmatchApplicationSemWeb`). Se a etapa 1 ou 2 falhar, a aplicação não chega a iniciar.
 
 ### Responsabilidade de cada camada
 
-| Pacote                         | Classes                                         | Responsabilidade                                                                                                                                               |
-|--------------------------------|-------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| **`principal`**                | `Principal`                                     | Interação com o usuário (menu no console, com validação de entrada) e orquestração do fluxo entre API, conversão e banco                                       |
-| **`service`**                  | `ConsumoApi`, `ConverteDados`, `IConverteDados` | Faz a requisição HTTP e converte o JSON em objetos (a conversão é genérica e reutilizável)                                                                     |
-| **`dto`**                      | `SerieDTO`, `TemporadaDTO`, `EpisodioDTO`       | *Records* imutáveis que espelham exatamente o formato da resposta da OMDb API                                                                                  |
-| **`model`**                    | `Serie`, `Episodio`, `Categoria`                | Entidades JPA que representam as tabelas, mais o enum de gêneros do domínio (com nome na OMDb e em português)                                                  |
-| **`repository`**               | `SerieRepository`                               | Acesso ao banco via Spring Data JPA: métodos prontos do `JpaRepository`, consultas derivadas do nome do método (*derived queries*) e consultas JPQL (`@Query`) |
-| **`db/migration`** (resources) | `V1__screenmatch_db_migration.sql`              | Scripts SQL versionados que o Flyway aplica na inicialização, definindo o schema do banco                                                                      |
+| Pacote                         | Classes                                                          | Responsabilidade                                                                                                                                               |
+|--------------------------------|------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| **`config`**                   | `CorsConfiguration`                                              | Configura as regras de CORS (`WebMvcConfigurer`) permitindo o consumo da API pelo front-end                                                                    |
+| **`controller`**               | `SerieController`                                                | Expõe os endpoints REST sob `/series`, recebe parâmetros de rota e delega para a camada de serviço                                                             |
+| **`service`**                  | `SerieService`, `ConsumoApi`, `ConverteDados`, `IConverteDados`  | `SerieService` concentra as consultas e a conversão de entidades para DTOs de resposta; `ConsumoApi` e `ConverteDados` cuidam da integração com a OMDb API     |
+| **`dto`**                      | `DadosSerie`, `TemporadaDTO`, `DadosEpisodio`, `SerieDTO`, `EpisodioDTO` | *Records* imutáveis: `Dados*` + `TemporadaDTO` espelham o JSON da OMDb; `SerieDTO` e `EpisodioDTO` definem o contrato de saída da API REST              |
+| **`model`**                    | `Serie`, `Episodio`, `Categoria`                                 | Entidades JPA que representam as tabelas, mais o enum de gêneros do domínio (com nome na OMDb e em português)                                                  |
+| **`repository`**               | `SerieRepository`                                                | Acesso ao banco via Spring Data JPA: métodos prontos do `JpaRepository`, *derived queries* e consultas JPQL (`@Query`)                                         |
+| **`principal`**                | `Principal`                                                      | Interação com o usuário no modo CLI (`ScreenmatchApplicationSemWeb`) para importar dados da OMDb e realizar consultas pelo terminal                            |
+| **`db/migration`** (resources) | `V1__screematch_db_flyway.sql`                                   | Scripts SQL versionados que o Flyway aplica na inicialização, definindo o schema do banco                                                                      |
 
-> **Por que separar DTO e Model?** O DTO espelha o contrato da API externa (nomes em inglês, números como `String`, datas como texto). A entidade representa o que o *meu* sistema armazena, já com tipos corretos (`Double`, `LocalDate`, `Categoria`). A conversão acontece nos construtores das entidades, isolando o domínio de mudanças na API.
+> **Por que separar DTOs de entrada, Entidades e DTOs de saída?** `DadosSerie`/`DadosEpisodio` isolam o contrato externo da OMDb (campos em inglês, tipos em texto). `Serie`/`Episodio` representam o modelo persistido no banco. `SerieDTO`/`EpisodioDTO` controlam exatamente o que é exposto na API REST, evitando vazar entidades JPA e prevenindo ciclos de serialização.
 
 ---
 
@@ -520,31 +555,39 @@ salvar uma série, via `fromString`) e o **em português** (usado no menu da op�
 
 ```
 ScreenMatch/
-├── .mvn/                                   # Maven Wrapper
+├── .mvn/                                      # Maven Wrapper
 ├── src/
 │   ├── main/
 │   │   ├── java/br/com/alura/screenmatch/
-│   │   │   ├── ScreenmatchApplication.java # Ponto de entrada (CommandLineRunner)
+│   │   │   ├── ScreenmatchApplication.java       # Ponto de entrada Web (API REST)
+│   │   │   ├── ScreenmatchApplicationSemWeb.java # Ponto de entrada CLI (sem servidor web)
+│   │   │   ├── config/
+│   │   │   │   └── CorsConfiguration.java        # Configuração de CORS
+│   │   │   ├── controller/
+│   │   │   │   └── SerieController.java          # Endpoints REST (/series)
 │   │   │   ├── dto/
-│   │   │   │   ├── EpisodioDTO.java
-│   │   │   │   ├── SerieDTO.java
-│   │   │   │   └── TemporadaDTO.java
+│   │   │   │   ├── DadosEpisodio.java            # Record de entrada (OMDb)
+│   │   │   │   ├── DadosSerie.java               # Record de entrada (OMDb)
+│   │   │   │   ├── EpisodioDTO.java              # Record de saída (API REST)
+│   │   │   │   ├── SerieDTO.java                 # Record de saída (API REST)
+│   │   │   │   └── TemporadaDTO.java             # Record de entrada (OMDb)
 │   │   │   ├── model/
-│   │   │   │   ├── Categoria.java          # enum
-│   │   │   │   ├── Episodio.java           # @Entity
-│   │   │   │   └── Serie.java              # @Entity
+│   │   │   │   ├── Categoria.java                # enum
+│   │   │   │   ├── Episodio.java                 # @Entity
+│   │   │   │   └── Serie.java                    # @Entity
 │   │   │   ├── principal/
-│   │   │   │   └── Principal.java          # Menu e fluxo de interação
+│   │   │   │   └── Principal.java                # Menu e fluxo de interação CLI
 │   │   │   ├── repository/
-│   │   │   │   └── SerieRepository.java    # JpaRepository + Derived Queries
+│   │   │   │   └── SerieRepository.java          # JpaRepository + Derived Queries + JPQL
 │   │   │   └── service/
-│   │   │       ├── ConsumoApi.java         # Requisições HTTP
-│   │   │       ├── ConverteDados.java      # Desserialização JSON
-│   │   │       └── IConverteDados.java     # Contrato (interface)
+│   │   │       ├── ConsumoApi.java               # Requisições HTTP (OMDb)
+│   │   │       ├── ConverteDados.java            # Desserialização JSON
+│   │   │       ├── IConverteDados.java           # Contrato (interface)
+│   │   │       └── SerieService.java             # Regras de consulta e mapeamento para DTO
 │   │   └── resources/
 │   │       ├── application.properties
 │   │       └── db/migration/
-│   │           └── V1__screenmatch_db_migration.sql   # Schema inicial (Flyway)
+│   │           └── V1__screematch_db_flyway.sql  # Schema inicial (Flyway)
 │   └── test/
 ├── .gitignore
 ├── .env (local)
@@ -587,28 +630,33 @@ public interface IConverteDados {
 ```
 
 ```java
-SerieDTO dados = conversor.obterDados(json, SerieDTO.class);
+DadosSerie dados = conversor.obterDados(json, DadosSerie.class);
 TemporadaDTO temporada = conversor.obterDados(json, TemporadaDTO.class);
 ```
 
-### 3. DTOs imutáveis com `record`
+### 3. DTOs imutáveis com `record` (Entrada OMDb vs. Saída REST)
 
-Os *records* traduzem os campos da API (em inglês) para nomes do domínio via `@JsonAlias` e ignoram o que o sistema não usa:
+Os *records* de entrada (`DadosSerie`, `DadosEpisodio`, `TemporadaDTO`) traduzem os campos da OMDb via `@JsonAlias`, enquanto `SerieDTO` e `EpisodioDTO` definem o formato limpo devolvido pela API REST:
 
 ```java
 @JsonIgnoreProperties(ignoreUnknown = true)
-public record SerieDTO(@JsonAlias("Title") String titulo,
-                       @JsonAlias("totalSeasons") Integer totalTemporadas,
-                       @JsonAlias("imdbRating") String avaliacao,
-                       @JsonAlias("Genre") String genero,
-                       @JsonAlias("Actors") String atores,
-                       @JsonAlias("Poster") String poster,
-                       @JsonAlias("Plot") String sinopse) {
+public record DadosSerie(@JsonAlias("Title") String titulo,
+                         @JsonAlias("totalSeasons") Integer totalTemporadas,
+                         @JsonAlias("imdbRating") String avaliacao,
+                         @JsonAlias("Genre") String genero,
+                         @JsonAlias("Actors") String atores,
+                         @JsonAlias("Poster") String poster,
+                         @JsonAlias("Plot") String sinopse) {
 }
 
-@JsonIgnoreProperties(ignoreUnknown = true)
-public record TemporadaDTO(@JsonAlias("Season") Integer numero,
-                           @JsonAlias("Episodes") List<EpisodioDTO> episodios) {
+public record SerieDTO(Long id,
+                       String titulo,
+                       Integer totalTemporadas,
+                       Double avaliacao,
+                       Categoria genero,
+                       String atores,
+                       String poster,
+                       String sinopse) {
 }
 ```
 
@@ -663,11 +711,11 @@ public void setEpisodios(List<Episodio> episodios) {
 O gênero da API é traduzido para o enum, usando apenas o primeiro valor:
 
 ```java
-public Serie(SerieDTO serieDTO) {
-    this.titulo = serieDTO.titulo();
-    this.totalTemporadas = serieDTO.totalTemporadas();
-    this.avaliacao = OptionalDouble.of(Double.valueOf(serieDTO.avaliacao())).orElse(0);
-    this.genero = Categoria.fromString(serieDTO.genero().split(",")[0].trim());
+public Serie(DadosSerie dadosSerie) {
+    this.titulo = dadosSerie.titulo();
+    this.totalTemporadas = dadosSerie.totalTemporadas();
+    this.avaliacao = OptionalDouble.of(Double.valueOf(dadosSerie.avaliacao())).orElse(0);
+    this.genero = Categoria.fromString(dadosSerie.genero().split(",")[0].trim());
     // ...
 }
 ```
@@ -678,13 +726,13 @@ A OMDb pode retornar `"N/A"` para nota ou data de lançamento. O construtor de `
 
 ```java
 try {
-    this.avaliacao = Double.valueOf(episodioDTO.avaliacao());
+    this.avaliacao = Double.valueOf(dadosEpisodio.avaliacao());
 } catch (NumberFormatException ex) {
     this.avaliacao = 0.0;
 }
 
 try {
-    this.dataLancamento = LocalDate.parse(episodioDTO.dataLancamento());
+    this.dataLancamento = LocalDate.parse(dadosEpisodio.dataLancamento());
 } catch (DateTimeParseException ex) {
     this.dataLancamento = null;
 }
@@ -743,27 +791,32 @@ serieEncontrada.setEpisodios(episodios);
 repositorio.save(serieEncontrada);
 ```
 
-### 9. Injeção do repository, da chave da API e inicialização via `CommandLineRunner`
+### 9. Dois pontos de entrada: API REST (Web) e Modo CLI
 
-A chave da OMDb não fica no código-fonte: ela é lida do ambiente e entregue à `Principal` pelo construtor, junto com o
-repository.
+A aplicação principal sobe o servidor web com Spring Boot, enquanto `ScreenmatchApplicationSemWeb` usa `SpringApplicationBuilder` com `WebApplicationType.NONE` para executar o menu CLI quando for necessário importar novas séries da OMDb:
 
 ```java
 @SpringBootApplication
-public class ScreenmatchApplication implements CommandLineRunner {
-
-    @Autowired
-    private SerieRepository repositorio;
-
+public class ScreenmatchApplication {
     public static void main(String[] args) {
         SpringApplication.run(ScreenmatchApplication.class, args);
     }
+}
+```
 
-    @Override
-    public void run(String... args) throws Exception {
-        String apiKey = "&apikey=" + System.getenv("OMDB_API_KEY");
-        Principal principal = new Principal(repositorio, apiKey);
-        principal.exibeMenu();
+```java
+public class ScreenmatchApplicationSemWeb {
+    public static void main(String[] args) {
+        try (var context = new SpringApplicationBuilder(ScreenmatchApplication.class)
+                .web(WebApplicationType.NONE)
+                .run(args)) {
+
+            var repositorio = context.getBean(SerieRepository.class);
+            var apiKey = context.getEnvironment().getProperty("api.key");
+
+            Principal principal = new Principal(repositorio, apiKey);
+            principal.exibeMenu();
+        }
     }
 }
 ```
@@ -787,11 +840,17 @@ public interface SerieRepository extends JpaRepository<Serie, Long> {
     @Query("SELECT e FROM Serie s JOIN s.episodios e WHERE e.titulo ILIKE %:trechoEpisodio%")
     List<Episodio> episodiosPorTrecho(String trechoEpisodio);
 
-    @Query("SELECT e FROM Serie s JOIN s.episodios e WHERE s = :serie ORDER BY e.avaliacao DESC LIMIT :top")
-    List<Episodio> topEpisodiosPorSerie(Serie serie, int top);
+    @Query("SELECT e FROM Serie s JOIN s.episodios e WHERE s.id = :idSerie ORDER BY e.avaliacao DESC LIMIT 5")
+    List<Episodio> topEpisodiosPorSerie(Long idSerie);
 
     @Query("SELECT e FROM Serie s JOIN s.episodios e WHERE s = :serie AND YEAR(e.dataLancamento) >= :anoLancamento ")
     List<Episodio> episodiosPorSerieEAno(Serie serie, int anoLancamento);
+
+    @Query("SELECT s FROM Serie s JOIN s.episodios e GROUP BY s ORDER BY MAX(e.dataLancamento) DESC LIMIT 5")
+    List<Serie> encontrarEpisodiosMaisRecentes();
+
+    @Query("SELECT e FROM Serie s JOIN s.episodios e WHERE s.id = :idSerie AND e.temporada = :idTemporada")
+    List<Episodio> obterEpisodiosPorTemporada(Long idSerie, Long idTemporada);
 }
 ```
 
@@ -951,8 +1010,8 @@ interessa.
 **1. Clone o repositório**
 
 ```bash
-git clone https://github.com/SEU_USUARIO/ScreenMatch.git
-cd ScreenMatch
+git clone https://github.com/IgorPedrol/Screenmatch.git
+cd Screenmatch
 ```
 
 **2. Crie o banco de dados (vazio)**
@@ -992,11 +1051,15 @@ $env:OMDB_API_KEY="sua_chave"
 
 **5. Execute a aplicação**
 
+- **Modo API REST (padrão):**
+
 ```bash
 ./mvnw spring-boot:run
 ```
 
-No Windows: `mvnw.cmd spring-boot:run`. Também é possível executar a classe `ScreenmatchApplication` diretamente pela IDE.
+No Windows: `mvnw.cmd spring-boot:run` (ou execute `ScreenmatchApplication` pela IDE). A API ficará disponível em `http://localhost:8080/series`.
+
+- **Modo CLI (para importar séries e episódios da OMDb):** execute a classe `ScreenmatchApplicationSemWeb` diretamente pela IDE.
 
 ---
 
@@ -1140,7 +1203,7 @@ GET https://www.omdbapi.com/?t=gilmore+girls&season=1&apikey=SUA_CHAVE
 
 ## 🎓 Aprendizados
 
-- **Spring Boot**: criação de projeto, `CommandLineRunner`, injeção de dependências com `@Autowired` e configuração via `application.properties`.
+- **Spring Boot & Spring Web**: criação de API REST (`@RestController`, `@RequestMapping`, `@GetMapping`, `@PathVariable`), camada de serviço (`@Service`), configuração de CORS (`WebMvcConfigurer`), `SpringApplicationBuilder` (`WebApplicationType.NONE`), injeção de dependências com `@Autowired` e configuração via `application.properties`.
 - **Maven**: estrutura do `pom.xml`, *starters* do Spring e uso do Maven Wrapper.
 - **Requisições HTTP em Java**: `HttpClient`, `HttpRequest`, `HttpResponse` e tratamento de exceções.
 - **Jackson**: desserialização de JSON, `@JsonAlias`, `@JsonIgnoreProperties` e métodos genéricos.
@@ -1175,8 +1238,8 @@ GET https://www.omdbapi.com/?t=gilmore+girls&season=1&apikey=SUA_CHAVE
 - [ ] Adicionar e tratar **Exceptions** para consultas mal sucedidas no omdbAPI
 - [ ] Usar `findByTituloContainingIgnoreCase` também na opção 2, que hoje filtra a lista de séries em memória
 - [ ] Externalizar as credenciais do banco em **variáveis de ambiente**
-- [ ] Adicionar **testes unitários** (JUnit 5 e Mockito)
-- [ ] Expor os dados via **API REST** com `@RestController`
+- [x] Expor os dados via **API REST** com `@RestController`
+- [ ] Adicionar **testes unitários** (JUnit 5 e Mockito) *(próximo passo)*
 - [ ] Documentar endpoints com **Swagger / OpenAPI**
 - [ ] Criar tratamento global de exceções
 - [ ] Subir banco e aplicação com **Docker Compose**
