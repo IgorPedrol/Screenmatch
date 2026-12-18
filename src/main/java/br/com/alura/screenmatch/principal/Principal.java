@@ -1,6 +1,6 @@
 package br.com.alura.screenmatch.principal;
 
-import br.com.alura.screenmatch.dto.SerieDTO;
+import br.com.alura.screenmatch.dto.DadosSerie;
 import br.com.alura.screenmatch.dto.TemporadaDTO;
 import br.com.alura.screenmatch.model.Categoria;
 import br.com.alura.screenmatch.model.Episodio;
@@ -23,7 +23,7 @@ public class Principal {
     private ConverteDados conversor = new ConverteDados();
     private final String ENDERECO = "https://www.omdbapi.com/?t=";
     private final String API_KEY;
-    private List<SerieDTO> serieDTOS = new ArrayList<>();
+    private List<DadosSerie> dadosSeries = new ArrayList<>();
 
     private List<Serie> series = new ArrayList<>();
 
@@ -89,19 +89,19 @@ public class Principal {
 
 
 
-    private SerieDTO getDadosSerie() {
+    private DadosSerie getDadosSerie() {
 
         System.out.println("Digite o nome da série para busca: ");
         var nomeSerie = leitura.nextLine();
         var json = consumo.obterDados(ENDERECO + nomeSerie.replace(" ", "+") + API_KEY);
-        SerieDTO dados = conversor.obterDados(json, SerieDTO.class);
+        DadosSerie dados = conversor.obterDados(json, DadosSerie.class);
         return dados;
     }
 
 
     private void buscarSerieWeb() {
 
-        SerieDTO dados = getDadosSerie();
+        DadosSerie dados = getDadosSerie();
         Serie serie = new Serie(dados);
         repositorio.save(serie);
         System.out.println(dados);
@@ -316,16 +316,12 @@ public class Principal {
 
         buscarSeriePorTitulo();
 
-        System.out.println("Qual o tamanho do Top? (Top 5, 10) ");
-        var top = leitura.nextInt();
-        leitura.nextLine();
-
         if (serieBusca.isPresent()) {
             Serie serie = serieBusca.get();
-            List<Episodio> topEpisodios = repositorio.topEpisodiosPorSerie(serie, top);
+            List<Episodio> topEpisodios = repositorio.topEpisodiosPorSerie(serie.getId());
 
-            System.out.printf("%n=== Top %d episódios de %s ===%n", top, serie.getTitulo());
-            for (int i = 0; i < top; i++) {
+            System.out.printf("%n=== Top 5 episódios de %s ===%n", serie.getTitulo());
+            for (int i = 0; i < topEpisodios.size(); i++) {
                 Episodio e = topEpisodios.get(i);
                 System.out.printf(
                         """
